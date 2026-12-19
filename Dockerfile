@@ -17,7 +17,7 @@ COPY *.py /app/
 COPY web/ /app/web/
 
 # Environment variables
-ENV PORT=8765
+ENV PORT=8765 DATA_DIR=/app/data PLOTLINE_HOST=0.0.0.0
 ENV PYTHONUNBUFFERED=1
 
 # Expose server port

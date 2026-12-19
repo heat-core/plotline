@@ -10,7 +10,6 @@
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="apple-mobile-web-app-title" content="Plotline">
-  <link href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@300;400;500;600;700;800;900&display=swap" rel="stylesheet">
   <style>
     :root {
       --bg: #0b0f19;
@@ -1102,9 +1101,14 @@
 
     /* Responsive */
     @media (max-width: 768px) {
-      nav {
-        padding: 0 12px;
-      }
+      nav { height:auto; padding:8px 12px; gap:6px; flex-wrap:wrap; }
+      .nav-brand { order:0; }
+      .nav-actions { order:1; }
+      .nav-tabs { flex-basis:100%; order:2; gap:2px; padding-bottom:2px; }
+      .nav-tab { flex-shrink:0; }
+      .time-spent-banner .quick-stats { width:100%; display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:8px; }
+      .time-spent-banner .qstat { min-width:0; padding:8px 4px; }
+
       .brand-title {
         display: none;
       }
@@ -1152,7 +1156,7 @@
       <div class="profile-dropdown-container">
         <button class="profile-pill-btn" id="nav-profile-btn" onclick="toggleProfileDropdown()">
           <span id="nav-profile-avatar">👑</span>
-          <span id="nav-profile-name">Dororo</span>
+          <span id="nav-profile-name">My Profile</span>
           <span style="font-size: 10px; opacity: 0.7;">▼</span>
         </button>
         <div class="profile-dropdown-menu" id="nav-profile-menu">
@@ -1264,7 +1268,7 @@
 
       <div class="section-header">
         <div class="section-title" data-i18n="tab_movies">🍿 Movies</div>
-        <button class="btn-add" onclick="switchTab('discover')">+ Discover Movies</button>
+        <button class="btn-add" onclick="openManualMovie()" data-i18n="manual_movie">+ Add a movie</button>
       </div>
       <div class="filter-bar">
         <button class="filter-chip active" id="movie-filter-all" onclick="filterMovies('all', this)" data-i18n="filter_all">All</button>
@@ -1635,7 +1639,7 @@
             <input type="file" id="import-trakt-file" accept=".json" onchange="handleTraktUpload(event)">
           </div>
           <div class="form-group">
-            <label data-i18n="migration_tvtime">TV Time JSON backup or iOS export:</label>
+            <label data-i18n="migration_tvtime">TV Time JSON or Plotline history JSON (restore into an empty library):</label>
             <input type="file" id="import-tvtime-file" accept=".json" onchange="handleTVTimeUpload(event)">
           </div>
           <div id="migration-status" style="font-size: 13px; color: var(--green); margin-top: 10px;"></div>
@@ -1644,9 +1648,9 @@
         <!-- 6. Backup & Export Pane -->
         <div class="settings-pane" id="spane-backup">
           <h3 data-i18n="settings_tab_backup">📦 Backup & Export</h3>
-          <p data-i18n="backup_desc">Download a full offline JSON archive containing all your shows, episodes, movies, notes, and profiles.</p>
+          <p data-i18n="backup_desc">Download watch history and profiles as JSON. For complete recovery, use the SQLite snapshot command and copy your media folder.</p>
           <button class="btn-add" style="background: var(--blue); color: #fff;" onclick="downloadBackup()" data-i18n="btn_download_backup">
-            📥 Download Full Database Backup (JSON)
+            📥 Download Watch History (JSON)
           </button>
         </div>
 
@@ -1765,6 +1769,7 @@
         btn_mark_watched: "✓ Watched",
         btn_in_library: "✓ In Library",
         featured_heading: "🔥 Popular & Trending Titles",
+        manual_movie: "+ Add a movie",
         manual_accordion: "➕ Can't find your title? Add custom entry manually (unlisted / home video)",
         settings_title: "⚙️ Settings",
         settings_tab_profiles: "👤 Profiles",
@@ -1792,9 +1797,9 @@
         migration_desc: "Import your existing watch history from other platforms in one click:",
         migration_lb: "Letterboxd watched.csv file:",
         migration_trakt: "Trakt.tv JSON history file:",
-        migration_tvtime: "TV Time JSON backup or iOS export:",
-        backup_desc: "Download a full offline JSON archive containing all your shows, episodes, movies, notes, and profiles.",
-        btn_download_backup: "📥 Download Full Database Backup (JSON)",
+        migration_tvtime: "TV Time JSON or Plotline history JSON (restore into an empty library):",
+        backup_desc: "Download watch history and profiles as JSON. For complete recovery, use the SQLite snapshot command and copy your media folder.",
+        btn_download_backup: "📥 Download Watch History (JSON)",
         scrobble_desc: "Automatically check off episodes and movies when played on your home server (Jellyfin, Plex, Emby):",
         webhook_url: "Webhook URL:",
         btn_copy: "Copy URL",
@@ -1856,6 +1861,7 @@
         btn_mark_watched: "✓ دیده‌ام",
         btn_in_library: "✓ در آرشیو موجود است",
         featured_heading: "🔥 عناوین محبوب و ترند جهان",
+        manual_movie: "+ افزودن فیلم",
         manual_accordion: "➕ عنوان مورد نظر را نیافتید؟ افزودن دستی فیلم یا سریال سفارشی",
         settings_title: "⚙️ تنظیمات",
         settings_tab_profiles: "👤 پروفایل‌ها",
@@ -1885,7 +1891,7 @@
         migration_trakt: "فایل جیسون (JSON) تاریخچه ترکت (Trakt):",
         migration_tvtime: "فایل پشتیبان یا خروجی تی‌وی تایم (TV Time):",
         backup_desc: "دانلود فایل کامل آفلاین شامل تمام سریال‌ها، قسمت‌ها، فیلم‌ها، یادداشت‌ها و پروفایل‌ها.",
-        btn_download_backup: "📥 دانلود بک‌آپ کامل دیتابیس (JSON)",
+        btn_download_backup: "📥 دانلود تاریخچهٔ تماشا (JSON)",
         scrobble_desc: "هنگام تماشای فیلم در سرور شخصی (Jellyfin, Plex, Emby)، وضعیت تماشا خودکار تیک می‌خورد:",
         webhook_url: "آدرس وب‌هوک:",
         btn_copy: "کپی آدرس وب‌هوک",
@@ -1906,8 +1912,20 @@
       return (I18N['en'] && I18N['en'][key]) ? I18N['en'][key] : key;
     }
 
+    // Escaping applies to HTML templates only; use raw text with textContent.
+    function html(value) {
+      return String(value ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;'}[c]));
+    }
+    function artwork(value) {
+      try {
+        const u = new URL(value, location.origin);
+        return ['https:', 'http:'].includes(u.protocol) ? u.href : '/poster-placeholder.svg';
+      } catch { return '/poster-placeholder.svg'; }
+    }
+
     function formatNumber(num) {
-      if (num === null || num === undefined) return '0';
+      num = Number(num);
+      if (!Number.isFinite(num)) return '0';
       if (currentLang === 'fa') {
         const persianDigits = ['۰', '۱', '۲', '۳', '۴', '۵', '۶', '۷', '۸', '۹'];
         return num.toString().replace(/\d/g, d => persianDigits[parseInt(d)]);
@@ -1986,7 +2004,7 @@
         allProfiles = data.profiles || [];
         activeProfileId = data.active_id || 1;
 
-        const activeP = allProfiles.find(p => p.id === activeProfileId) || allProfiles[0] || { name: 'Dororo', avatar: '👑' };
+        const activeP = allProfiles.find(p => p.id === activeProfileId) || allProfiles[0] || { name: 'My Profile', avatar: '👑' };
         
         // Update navbar button
         const navAv = document.getElementById('nav-profile-avatar');
@@ -2004,7 +2022,7 @@
             btn.className = `profile-menu-item ${isActive ? 'active' : ''}`;
             btn.onclick = () => switchProfile(p.id);
             btn.innerHTML = `
-              <span>${p.avatar || '👤'} ${p.name}</span>
+              <span>${html(p.avatar || '👤')} ${html(p.name)}</span>
               ${isActive ? '<span>✓</span>' : ''}
             `;
             dropList.appendChild(btn);
@@ -2127,15 +2145,15 @@
         
         card.innerHTML = `
           <div class="profile-card-header">
-            <div class="profile-avatar-large">${p.avatar || '👤'}</div>
+            <div class="profile-avatar-large">${html(p.avatar || '👤')}</div>
             <div>
-              <div class="profile-card-name">${p.name}</div>
+              <div class="profile-card-name">${html(p.name)}</div>
               ${isActive ? '<div class="profile-badge-active">● Active Profile</div>' : '<div style="font-size: 11px; color: var(--text-muted);">Inactive</div>'}
             </div>
           </div>
           <div class="profile-actions">
-            ${!isActive ? `<button class="btn-add" style="padding: 4px 10px; font-size: 12px;" onclick="switchProfile(${p.id})">Switch</button>` : ''}
-            ${allProfiles.length > 1 ? `<button class="btn-danger" onclick="deleteProfile(${p.id})">Delete</button>` : ''}
+            ${!isActive ? `<button class="btn-add" style="padding: 4px 10px; font-size: 12px;" onclick="switchProfile(${Number(p.id)})">Switch</button>` : ''}
+            ${allProfiles.length > 1 ? `<button class="btn-danger" onclick="deleteProfile(${Number(p.id)})">Delete</button>` : ''}
           </div>
         `;
         container.appendChild(card);
@@ -2213,10 +2231,10 @@
       }
     }
 
-    function switchTab(tab) {
+    function switchTab(tab, showFeatured = true) {
       if (tab === 'calendar') loadCalendar();
       if (tab === 'stats') loadBadges();
-      if (tab === 'discover') loadDiscoverFeatured();
+      if (tab === 'discover' && showFeatured) loadDiscoverFeatured();
       currentTab = tab;
 
       ['towatch', 'series', 'movies', 'calendar', 'stats', 'discover'].forEach(t => {
@@ -2247,18 +2265,18 @@
       unwatchedShows.forEach(s => {
         const card = document.createElement('div');
         card.className = 'show-card';
-        const img = s.fanart_url || s.poster_url || 'https://via.placeholder.com/300x180?text=' + encodeURIComponent(s.title);
+        const img = s.fanart_url || s.poster_url || '/poster-placeholder.svg';
         const ep = s.next_episode;
         const pct = Math.min(100, Math.round(((s.watched_eps || 0) / (s.total_eps || 1)) * 100));
 
         card.innerHTML = `
-          <div class="card-cover" onclick="openShowModal(${s.id})">
-            <img src="${img}" alt="${s.title}" loading="lazy">
-            <span class="card-network-badge">${s.network || 'TV'}</span>
+          <div class="card-cover" onclick="openShowModal(${Number(s.id)})">
+            <img src="${html(artwork(img))}" alt="${html(s.title)}" loading="lazy">
+            <span class="card-network-badge">${html(s.network || 'TV')}</span>
           </div>
           <div class="card-content">
-            <div class="card-title" onclick="openShowModal(${s.id})">${s.title}</div>
-            <div class="card-progress-bar" onclick="openShowModal(${s.id})">
+            <div class="card-title" onclick="openShowModal(${Number(s.id)})">${html(s.title)}</div>
+            <div class="card-progress-bar" onclick="openShowModal(${Number(s.id)})">
               <div class="card-progress-fill" style="width: ${pct}%;"></div>
             </div>
             <div class="card-progress-text">
@@ -2268,9 +2286,9 @@
             <div class="card-next-ep">
               <div>
                 <div style="color: var(--text-muted); font-size: 11px;">${t('next_ep')}</div>
-                <div class="card-next-ep-code">S${ep.season_number}E${ep.episode_number} - ${ep.title}</div>
+                <div class="card-next-ep-code">S${Number(ep.season_number)}E${Number(ep.episode_number)} - ${html(ep.title)}</div>
               </div>
-              <button class="btn-quick-tick" onclick="quickTick(${ep.id}, event)">
+              <button class="btn-quick-tick" onclick="quickTick(${Number(ep.id)}, event)">
                 ${t('quick_tick')}
               </button>
             </div>
@@ -2298,16 +2316,16 @@
       list.forEach(s => {
         const card = document.createElement('div');
         card.className = 'show-card';
-        const img = s.poster_url || s.fanart_url || 'https://via.placeholder.com/300x180?text=' + encodeURIComponent(s.title);
+        const img = s.poster_url || s.fanart_url || '/poster-placeholder.svg';
         const pct = Math.min(100, Math.round(((s.watched_eps || 0) / (s.total_eps || 1)) * 100));
 
         card.innerHTML = `
-          <div class="card-cover poster-ratio" onclick="openShowModal(${s.id})">
-            <img src="${img}" alt="${s.title}" loading="lazy">
-            <span class="card-network-badge">${s.network || 'TV'}</span>
+          <div class="card-cover poster-ratio" onclick="openShowModal(${Number(s.id)})">
+            <img src="${html(artwork(img))}" alt="${html(s.title)}" loading="lazy">
+            <span class="card-network-badge">${html(s.network || 'TV')}</span>
           </div>
-          <div class="card-content" onclick="openShowModal(${s.id})">
-            <div class="card-title">${s.title}</div>
+          <div class="card-content" onclick="openShowModal(${Number(s.id)})">
+            <div class="card-title">${html(s.title)}</div>
             <div class="card-progress-bar">
               <div class="card-progress-fill" style="width: ${pct}%;"></div>
             </div>
@@ -2343,16 +2361,16 @@
       list.forEach(m => {
         const card = document.createElement('div');
         card.className = 'show-card';
-        const img = m.poster_url || 'https://via.placeholder.com/300x450?text=' + encodeURIComponent(m.title);
+        const img = m.poster_url || '/poster-placeholder.svg';
         const isWatched = m.is_watched === 1;
 
         card.innerHTML = `
           <div class="card-cover poster-ratio">
-            <img src="${img}" alt="${m.title}" loading="lazy">
-            <span class="card-network-badge">${m.release_year || 'Movie'}</span>
+            <img src="${html(artwork(img))}" alt="${html(m.title)}" loading="lazy">
+            <span class="card-network-badge">${html(m.release_year || 'Movie')}</span>
           </div>
           <div class="card-content">
-            <div class="card-title">${m.title}</div>
+            <div class="card-title">${html(m.title)}</div>
             <div style="font-size: 12px; color: var(--text-muted); display: flex; justify-content: space-between;">
               <span>${formatNumber(m.runtime || 120)} min</span>
               <span style="color: ${isWatched ? 'var(--green)' : 'var(--accent)'}; font-weight: 700;">
@@ -2360,14 +2378,20 @@
               </span>
             </div>
             <div style="margin-top: auto; padding-top: 10px;">
-              <button class="btn-quick-tick" style="width: 100%; justify-content: center; background: ${isWatched ? 'var(--green)' : '#374151'};" onclick="toggleMovieWatched(${m.id})">
+              <button class="btn-quick-tick" style="width: 100%; justify-content: center; background: ${isWatched ? 'var(--green)' : '#374151'};" onclick="toggleMovieWatched(${Number(m.id)})">
                 ${isWatched ? '✓ ' + t('btn_mark_watched') : t('btn_mark_watched')}
               </button>
+              ${isWatched ? `<button class="btn-quick-tick" onclick="addMovieRewatch(${Number(m.id)})">${t('rewatch_btn')} +1 · ${formatNumber(m.rewatch_count || 0)}</button>` : ''}
             </div>
           </div>
         `;
         grid.appendChild(card);
       });
+    }
+
+    async function addMovieRewatch(id) {
+      const res = await fetch(`/api/movies/${id}/rewatch`, {method: 'POST', headers: {'Content-Type': 'application/json'}, body:JSON.stringify({delta:1})});
+      if (res.ok) { await loadMovies(); await loadStats(); }
     }
 
     function filterMovies(mode, btn) {
@@ -2404,7 +2428,7 @@
 
         document.getElementById('modal-title').textContent = currentShowDetails.title;
         document.getElementById('modal-network').textContent = currentShowDetails.network || 'TV';
-        document.getElementById('modal-banner-img').src = currentShowDetails.fanart_url || currentShowDetails.poster_url || '';
+        document.getElementById('modal-banner-img').src = artwork(currentShowDetails.fanart_url || currentShowDetails.poster_url || '/poster-placeholder.svg');
 
         const watchedCount = currentShowDetails.seasons.reduce((acc, s) => acc + s.episodes.filter(e => e.is_watched).length, 0);
         const totalCount = currentShowDetails.seasons.reduce((acc, s) => acc + s.episodes.length, 0);
@@ -2451,28 +2475,28 @@
         row.innerHTML = `
           <div class="ep-info">
             <div class="ep-code-title">
-              <span class="ep-code">S${ep.season_number}E${ep.episode_number}</span>
-              <span class="ep-title">${ep.title}</span>
+              <span class="ep-code">S${Number(ep.season_number)}E${Number(ep.episode_number)}</span>
+              <span class="ep-title">${html(ep.title)}</span>
             </div>
-            <div class="ep-meta">${formatNumber(ep.runtime || 45)} min ${ep.air_date ? '• ' + ep.air_date : ''}</div>
+            <div class="ep-meta">${formatNumber(ep.runtime || 45)} min ${html(ep.air_date ? '• ' + ep.air_date : '')}</div>
             
             <!-- Reaction Bar -->
             <div class="ep-reaction-bar">
-              <button class="reaction-emoji-btn ${ep.reaction === '😍' ? 'active' : ''}" onclick="setEpisodeReaction(${ep.id}, '😍')">😍</button>
-              <button class="reaction-emoji-btn ${ep.reaction === '😂' ? 'active' : ''}" onclick="setEpisodeReaction(${ep.id}, '😂')">😂</button>
-              <button class="reaction-emoji-btn ${ep.reaction === '😭' ? 'active' : ''}" onclick="setEpisodeReaction(${ep.id}, '😭')">😭</button>
-              <button class="reaction-emoji-btn ${ep.reaction === '😱' ? 'active' : ''}" onclick="setEpisodeReaction(${ep.id}, '😱')">😱</button>
-              <button class="reaction-emoji-btn ${ep.reaction === '😴' ? 'active' : ''}" onclick="setEpisodeReaction(${ep.id}, '😴')">😴</button>
+              <button class="reaction-emoji-btn ${ep.reaction === '😍' ? 'active' : ''}" onclick="setEpisodeReaction(${Number(ep.id)}, '😍')">😍</button>
+              <button class="reaction-emoji-btn ${ep.reaction === '😂' ? 'active' : ''}" onclick="setEpisodeReaction(${Number(ep.id)}, '😂')">😂</button>
+              <button class="reaction-emoji-btn ${ep.reaction === '😭' ? 'active' : ''}" onclick="setEpisodeReaction(${Number(ep.id)}, '😭')">😭</button>
+              <button class="reaction-emoji-btn ${ep.reaction === '😱' ? 'active' : ''}" onclick="setEpisodeReaction(${Number(ep.id)}, '😱')">😱</button>
+              <button class="reaction-emoji-btn ${ep.reaction === '😴' ? 'active' : ''}" onclick="setEpisodeReaction(${Number(ep.id)}, '😴')">😴</button>
             </div>
           </div>
           <div class="ep-controls">
             <div class="ep-rewatch-box">
               <span>${t('rewatch_btn')}:</span>
-              <button onclick="changeRewatch(${ep.id}, -1)">-</button>
+              <button onclick="changeRewatch(${Number(ep.id)}, -1)">-</button>
               <strong>${formatNumber(ep.rewatch_count || 0)}</strong>
-              <button onclick="changeRewatch(${ep.id}, 1)">+</button>
+              <button onclick="changeRewatch(${Number(ep.id)}, 1)">+</button>
             </div>
-            <button class="ep-check-btn ${ep.is_watched ? 'checked' : ''}" onclick="quickTick(${ep.id})">
+            <button class="ep-check-btn ${ep.is_watched ? 'checked' : ''}" onclick="quickTick(${Number(ep.id)})">
               ✓
             </button>
           </div>
@@ -2539,10 +2563,10 @@
           const syncPill = document.getElementById('calendar-time-sync');
           if (syncPill) {
             if (tData.synced) {
-              syncPill.innerHTML = `🟢 Network NTP: ${tData.date}`;
+              syncPill.textContent = `🟢 Network NTP: ${tData.date}`;
               syncPill.style.color = 'var(--green)';
             } else {
-              syncPill.innerHTML = `🕒 System Clock: ${tData.date}`;
+              syncPill.textContent = `🕒 System Clock: ${tData.date}`;
               syncPill.style.color = 'var(--accent)';
             }
           }
@@ -2564,26 +2588,26 @@
         items.forEach(ep => {
           const card = document.createElement('div');
           card.className = 'show-card';
-          const img = ep.show_poster || 'https://via.placeholder.com/300x180?text=No+Cover';
+          const img = ep.show_poster || '/poster-placeholder.svg';
           const airDate = ep.air_date || 'Future Release';
           const isMovie = ep.is_movie;
 
           card.innerHTML = `
             <div class="card-cover">
-              <img src="${img}" alt="${ep.show_title}" loading="lazy">
-              <span class="card-network-badge">${isMovie ? 'Upcoming Movie' : (ep.show_network || 'TV')}</span>
+              <img src="${html(artwork(img))}" alt="${html(ep.show_title)}" loading="lazy">
+              <span class="card-network-badge">${isMovie ? 'Upcoming Movie' : html(ep.show_network || 'TV')}</span>
             </div>
             <div class="card-content">
-              <div class="card-title">${ep.show_title}</div>
+              <div class="card-title">${html(ep.show_title)}</div>
               <div style="color: var(--accent); font-weight: 700; font-size: 13px; direction: ltr;">
-                ${isMovie ? 'Theatrical / Digital Release' : `S${ep.season_number}E${ep.episode_number} - ${ep.title}`}
+                ${isMovie ? 'Theatrical / Digital Release' : `S${Number(ep.season_number)}E${Number(ep.episode_number)} - ${html(ep.title)}`}
               </div>
               <div style="background: rgba(255,255,255,0.04); padding: 6px 10px; border-radius: 6px; font-size: 12px; color: var(--text-muted); margin: 8px 0; display: flex; justify-content: space-between;">
                 <span>Release Date:</span>
-                <strong style="color: #fff; direction: ltr;">${airDate}</strong>
+                <strong style="color: #fff; direction: ltr;">${html(airDate)}</strong>
               </div>
               ${!isMovie ? `
-                <button class="btn-quick-tick" style="margin-top: auto;" onclick="quickTick(${ep.id}, event); loadCalendar();">
+                <button class="btn-quick-tick" style="margin-top: auto;" onclick="quickTick(${Number(ep.id)}, event); loadCalendar();">
                   ${t('quick_tick')}
                 </button>
               ` : ''}
@@ -2818,25 +2842,25 @@
           ? existingShows.has((item.title || '').toLowerCase())
           : existingMovies.has((item.title || '').toLowerCase());
 
-        const img = item.poster_url || 'https://via.placeholder.com/300x450?text=' + encodeURIComponent(item.title);
+        const img = item.poster_url || '/poster-placeholder.svg';
         const year = item.premiered ? item.premiered.slice(0, 4) : (item.release_year || '');
         const rating = item.rating ? `⭐ ${item.rating}` : '';
 
         card.innerHTML = `
           <div class="card-cover poster-ratio">
-            <img src="${img}" alt="${item.title}" loading="lazy">
-            <span class="card-network-badge">${item.network || (isShow ? 'TV Series' : 'Movie')}</span>
+            <img src="${html(artwork(img))}" alt="${html(item.title)}" loading="lazy">
+            <span class="card-network-badge">${html(item.network || (isShow ? 'TV Series' : 'Movie'))}</span>
             ${isAnime ? '<span class="anime-tag">MAL Anime</span>' : ''}
           </div>
           <div class="card-content">
-            <div class="card-title">${item.title}</div>
+            <div class="card-title">${html(item.title)}</div>
             <div style="font-size: 12px; color: var(--text-muted); display: flex; gap: 8px; margin-bottom: 6px;">
-              <span>${year}</span>
-              ${rating ? `<span>${rating}</span>` : ''}
-              <span>${item.runtime ? item.runtime + ' min' : ''}</span>
+              <span>${html(year)}</span>
+              ${rating ? `<span>${html(rating)}</span>` : ''}
+              <span>${html(item.runtime ? item.runtime + ' min' : '')}</span>
             </div>
             <p style="font-size: 12px; color: var(--text-muted); display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; line-height: 1.4;">
-              ${item.overview || 'No overview available.'}
+              ${html(item.overview || 'No overview available.')}
             </p>
             <div style="margin-top: auto; padding-top: 10px;">
               ${inLibrary ? `
@@ -2844,15 +2868,15 @@
                   ${t('btn_in_library')}
                 </button>
               ` : isShow ? `
-                <button class="btn-add" style="width: 100%; justify-content: center;" onclick="trackShowFromDiscover(${JSON.stringify(item).replace(/"/g, '&quot;')}, this)">
+                <button class="btn-add" style="width: 100%; justify-content: center;" data-action="show">
                   ${isAnime ? '+ Track Anime' : t('btn_add_show')}
                 </button>
               ` : `
                 <div style="display: flex; gap: 6px;">
-                  <button class="btn-add" style="flex: 1; justify-content: center; font-size: 12px; padding: 8px 6px;" onclick="trackMovieFromDiscover(${JSON.stringify(item).replace(/"/g, '&quot;')}, 'Plan to Watch', this)">
+                  <button class="btn-add" style="flex: 1; justify-content: center; font-size: 12px; padding: 8px 6px;" data-action="watchlist">
                     ${t('btn_add_watchlist')}
                   </button>
-                  <button class="btn-add" style="flex: 1; justify-content: center; background: var(--green); color: #fff; font-size: 12px; padding: 8px 6px;" onclick="trackMovieFromDiscover(${JSON.stringify(item).replace(/"/g, '&quot;')}, 'Watched', this)">
+                  <button class="btn-add" style="flex: 1; justify-content: center; background: var(--green); color: #fff; font-size: 12px; padding: 8px 6px;" data-action="watched">
                     ${t('btn_mark_watched')}
                   </button>
                 </div>
@@ -2860,6 +2884,11 @@
             </div>
           </div>
         `;
+        card.querySelectorAll('[data-action]').forEach(btn => {
+          btn.addEventListener('click', () => btn.dataset.action === 'show'
+            ? trackShowFromDiscover(item, btn)
+            : trackMovieFromDiscover(item, btn.dataset.action === 'watched' ? 'Watched' : 'Plan to Watch', btn));
+        });
         grid.appendChild(card);
       });
     }
@@ -2927,6 +2956,13 @@
       }
     }
 
+    function openManualMovie() {
+      switchTab('discover', false);
+      const title = document.getElementById('add-m-title');
+      title.closest('details').open = true;
+      title.focus();
+    }
+
     async function submitNewMovie() {
       const title = document.getElementById('add-m-title').value.trim();
       if (!title) return alert('Title required');
@@ -2934,12 +2970,12 @@
       const runtime = parseInt(document.getElementById('add-m-runtime').value) || 120;
       const status = document.getElementById('add-m-status').value;
 
-      await fetch('/api/movies/add', {
+      const res = await fetch('/api/movies/add', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ title, release_year: year, runtime, status })
       });
-      alert('Movie added!');
+      if (!res.ok) return alert((await res.json()).error || 'Could not add movie');
       await loadMovies();
       await loadStats();
       switchTab('movies');
@@ -2951,12 +2987,12 @@
       const seasons_count = parseInt(document.getElementById('add-s-seasons').value) || 1;
       const episodes_per_season = parseInt(document.getElementById('add-s-eps').value) || 10;
 
-      await fetch('/api/shows/add', {
+      const res = await fetch('/api/shows/add', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ title, seasons_count, episodes_per_season })
       });
-      alert('Show added!');
+      if (!res.ok) return alert((await res.json()).error || 'Could not add show');
       await loadShows();
       await loadStats();
       switchTab('series');
@@ -3011,15 +3047,17 @@
 
           const actionBtn = it.is_already_tracked
             ? '<span style="color: var(--text-muted); font-size: 11px;">Tracked</span>'
-            : `<button class="btn-add" style="padding: 4px 10px; font-size: 11px;" onclick="quickAddScannedMovie('${it.cleaned_title.replace(/'/g, "\\'")}', ${it.year}, this)">+ Add Movie</button>`;
+            : `<button class="btn-add" style="padding: 4px 10px; font-size: 11px;" data-add-scanned>+ Add Movie</button>`;
 
           tr.innerHTML = `
-            <td style="font-weight: 600;">${it.cleaned_title}</td>
+            <td style="font-weight: 600;">${html(it.cleaned_title)}</td>
             <td style="direction: ltr;">${formatNumber(it.year)}</td>
             <td style="direction: ltr;">${formatNumber(it.size_mb)} MB</td>
             <td>${trackedBadge}</td>
             <td>${actionBtn}</td>
           `;
+          const add = tr.querySelector('[data-add-scanned]');
+          if (add) add.onclick = () => quickAddScannedMovie(it.cleaned_title, it.year, add);
           tbody.appendChild(tr);
         });
 
@@ -3184,6 +3222,7 @@
           body: JSON.stringify({ csv_content })
         });
         const d = await res.json();
+        if (!res.ok || d.error) { status.textContent = d.error || "Import failed"; return; }
         status.textContent = `✓ Successfully imported ${formatNumber(d.imported_movies)} films from Letterboxd!`;
         await loadMovies();
         await loadStats();
@@ -3205,6 +3244,7 @@
           body: JSON.stringify({ json_content })
         });
         const d = await res.json();
+        if (!res.ok || d.error) { status.textContent = d.error || "Import failed"; return; }
         status.textContent = `✓ Trakt history imported successfully!`;
         await loadShows();
         await loadMovies();
@@ -3227,6 +3267,7 @@
           body: JSON.stringify({ json_content })
         });
         const d = await res.json();
+        if (!res.ok || d.error) { status.textContent = d.error || "Import failed"; return; }
         status.textContent = `✓ TV Time archive restored successfully!`;
         await loadShows();
         await loadMovies();

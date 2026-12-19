@@ -1,0 +1,11 @@
+*
+!database.py
+!gamification.py
+!history_io.py
+!importers.py
+!metadata.py
+!plotline.py
+!server.py
+!web/
+!web/**
+web/__pycache__/

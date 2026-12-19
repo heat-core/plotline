@@ -1,15 +1,13 @@
-version: "3.8"
 
 services:
   plotline:
-    image: plotline:latest
+    image: ${PLOTLINE_IMAGE:-plotline:1.1.1rc1}
     build:
       context: .
       dockerfile: Dockerfile
-    container_name: plotline
     restart: unless-stopped
     ports:
-      - "8765:8765"
+      - "127.0.0.1:${PLOTLINE_PORT:-8765}:8765"
     environment:
       - TZ=UTC
     volumes:

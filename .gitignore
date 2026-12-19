@@ -39,3 +39,10 @@ build/
 # OS specific files
 .DS_Store
 Thumbs.db
+
+!CHANGELOG.md
+!RELEASE-CHECKLIST.md
+!docs/
+!docs/*.md
+*.egg-info/
+data/

@@ -7,21 +7,23 @@ import sqlite3
 import re
 from datetime import datetime
 
+from pathlib import Path
+import database
+import history_io
 import metadata
 import gamification
 import importers
 
-PORT = 8765
-BASE_DIR = os.path.dirname(os.path.abspath(__file__))
-WEB_DIR = os.path.join(BASE_DIR, "web")
-MEDIA_DIR = os.path.join(BASE_DIR, "data", "media")
-DB_PATH = os.path.join(BASE_DIR, "plotline.db")
+PORT = int(os.environ.get("PORT", "8765"))
+BASE_DIR = Path(__file__).resolve().parent
+WEB_DIR = BASE_DIR / "web"
+if not (WEB_DIR / "index.html").is_file():
+    from importlib.resources import files
+    WEB_DIR = files("plotline_assets")
+MEDIA_DIR = database.get_data_dir() / "media"
 
 def get_db():
-    con = sqlite3.connect(DB_PATH)
-    con.execute("PRAGMA journal_mode = WAL;")
-    con.row_factory = sqlite3.Row
-    return con
+    return database.connect()
 
 def get_active_pid(con):
     cur = con.cursor()
@@ -34,7 +36,7 @@ def get_active_pid(con):
         con.commit()
         return p[0]
     now_str = datetime.now().isoformat()
-    cur.execute("INSERT INTO profiles (name, avatar, is_active, created_at) VALUES ('Dororo', '👑', 1, ?)", (now_str,))
+    cur.execute("INSERT INTO profiles (name, avatar, is_active, created_at) VALUES ('My Profile', '👑', 1, ?)", (now_str,))
     con.commit()
     return cur.lastrowid
 
@@ -49,8 +51,8 @@ class PlotlineHandler(http.server.SimpleHTTPRequestHandler):
         # 1. Serve cached media assets (posters, backdrops)
         if path.startswith("/media/"):
             rel_path = path[len("/media/"):]
-            file_path = os.path.join(MEDIA_DIR, urllib.parse.unquote(rel_path))
-            if os.path.exists(file_path) and os.path.isfile(file_path):
+            file_path = (MEDIA_DIR / urllib.parse.unquote(rel_path)).resolve()
+            if file_path.is_relative_to(MEDIA_DIR.resolve()) and file_path.is_file():
                 self.send_response(200)
                 ext = os.path.splitext(file_path)[1].lower()
                 mime = "image/jpeg"
@@ -73,6 +75,10 @@ class PlotlineHandler(http.server.SimpleHTTPRequestHandler):
             super().do_GET()
 
     def do_POST(self):
+        origin = self.headers.get("Origin")
+        if origin and (urllib.parse.urlparse(origin).netloc != self.headers.get("Host") or urllib.parse.urlparse(origin).scheme not in ("http", "https")):
+            self.send_json({"error": "Same-origin request required"}, 403)
+            return
         parsed = urllib.parse.urlparse(self.path)
         path = parsed.path
         
@@ -91,17 +97,14 @@ class PlotlineHandler(http.server.SimpleHTTPRequestHandler):
     def send_json(self, data, status=200):
         self.send_response(status)
         self.send_header('Content-Type', 'application/json; charset=utf-8')
-        self.send_header('Access-Control-Allow-Origin', '*')
-        self.send_header('Access-Control-Allow-Methods', 'GET, POST, OPTIONS')
-        self.send_header('Access-Control-Allow-Headers', 'Content-Type')
+        self.send_header("Cache-Control", "no-store")
+        if self.path == "/api/backup" and status == 200:
+            self.send_header("Content-Disposition", 'attachment; filename="plotline-history.json"')
         self.end_headers()
         self.wfile.write(json.dumps(data, ensure_ascii=False).encode('utf-8'))
 
     def do_OPTIONS(self):
         self.send_response(200)
-        self.send_header('Access-Control-Allow-Origin', '*')
-        self.send_header('Access-Control-Allow-Methods', 'GET, POST, OPTIONS')
-        self.send_header('Access-Control-Allow-Headers', 'Content-Type')
         self.end_headers()
 
     def handle_api_get(self, path, params):
@@ -172,7 +175,7 @@ class PlotlineHandler(http.server.SimpleHTTPRequestHandler):
                     "total_movies": total_m_count,
                     "watched_movies": m_stats['watched_movies'] or 0,
                     "movie_rewatches": m_stats['total_m_rewatches'] or 0,
-                    "active_profile": dict(active_p) if active_p else {"id": 1, "name": "Dororo", "avatar": "👑"}
+                    "active_profile": dict(active_p) if active_p else {"id": 1, "name": "My Profile", "avatar": "👑"}
                 }
                 self.send_json(res)
 
@@ -222,12 +225,11 @@ class PlotlineHandler(http.server.SimpleHTTPRequestHandler):
                 for sn in seasons:
                     sn_dict = dict(sn)
                     eps = cur.execute('''
-                    SELECT e.*,
-                           COALESCE(pe.is_watched, 0) as is_watched,
+                    SELECT COALESCE(pe.is_watched, 0) as is_watched,
                            COALESCE(pe.rewatch_count, 0) as rewatch_count,
                            COALESCE(pe.reaction, '') as reaction,
                            COALESCE(pe.personal_note, '') as personal_note,
-                           pe.watched_at
+                           pe.watched_at AS watched_at, e.*
                     FROM episodes e
                     LEFT JOIN profile_episodes pe ON pe.episode_id = e.id AND pe.profile_id = ?
                     WHERE e.show_id = ? AND e.season_number = ? 
@@ -242,13 +244,13 @@ class PlotlineHandler(http.server.SimpleHTTPRequestHandler):
             elif path == "/api/movies":
                 pid = get_active_pid(con)
                 movies = cur.execute('''
-                SELECT m.*,
-                       COALESCE(pm.is_watched, 0) as is_watched,
+                SELECT COALESCE(pm.is_watched, 0) as is_watched,
                        COALESCE(pm.rewatch_count, 0) as rewatch_count,
                        COALESCE(pm.reaction, '') as reaction,
                        COALESCE(pm.personal_note, '') as personal_note,
-                       COALESCE(pm.status, m.status) as user_status,
-                       pm.watched_at
+                       COALESCE(pm.status, 'Plan to Watch') as user_status,
+                       COALESCE(pm.status, 'Plan to Watch') as status,
+                       pm.watched_at AS watched_at, m.*
                 FROM movies m
                 LEFT JOIN profile_movies pm ON pm.movie_id = m.id AND pm.profile_id = ?
                 ORDER BY m.id DESC
@@ -360,25 +362,7 @@ class PlotlineHandler(http.server.SimpleHTTPRequestHandler):
                 
             # 12. Full Database Export (JSON)
             elif path == "/api/backup":
-                shows = [dict(s) for s in cur.execute('SELECT * FROM shows').fetchall()]
-                episodes = [dict(e) for e in cur.execute('SELECT * FROM episodes').fetchall()]
-                movies = [dict(m) for m in cur.execute('SELECT * FROM movies').fetchall()]
-                profiles = [dict(p) for p in cur.execute('SELECT * FROM profiles').fetchall()]
-                profile_episodes = [dict(pe) for pe in cur.execute('SELECT * FROM profile_episodes').fetchall()]
-                profile_movies = [dict(pm) for pm in cur.execute('SELECT * FROM profile_movies').fetchall()]
-                
-                export_data = {
-                    "app": "Plotline",
-                    "version": "1.1.0",
-                    "exported_at": datetime.now().isoformat(),
-                    "profiles": profiles,
-                    "profile_episodes": profile_episodes,
-                    "profile_movies": profile_movies,
-                    "shows": shows,
-                    "episodes": episodes,
-                    "movies": movies
-                }
-                self.send_json(export_data)
+                self.send_json(history_io.export(con))
 
             # 13. User Profile Get
             elif path == "/api/user/profile":
@@ -387,7 +371,7 @@ class PlotlineHandler(http.server.SimpleHTTPRequestHandler):
                 if p:
                     self.send_json(dict(p))
                 else:
-                    self.send_json({"id": 1, "name": "Dororo", "avatar": "👑"})
+                    self.send_json({"id": 1, "name": "My Profile", "avatar": "👑"})
 
             # 14. Featured Titles for Discover Tab
             elif path == "/api/discover/featured":
@@ -416,6 +400,9 @@ class PlotlineHandler(http.server.SimpleHTTPRequestHandler):
 
             elif path == "/api/profiles/switch":
                 pid = int(data.get("profile_id", 1))
+                if not cur.execute('SELECT 1 FROM profiles WHERE id = ?', (pid,)).fetchone():
+                    self.send_json({'error':'Unknown profile'}, 404)
+                    return
                 cur.execute("UPDATE profiles SET is_active = 0")
                 cur.execute("UPDATE profiles SET is_active = 1 WHERE id = ?", (pid,))
                 con.commit()
@@ -484,7 +471,7 @@ class PlotlineHandler(http.server.SimpleHTTPRequestHandler):
                 pid = get_active_pid(con)
                 reaction = data.get("reaction", "")
                 note = data.get("note", "")
-                pe = cur.execute('SELECT id FROM profile_episodes WHERE profile_id = ? AND episode_id = ?', (pid, ep_id)).fetchone()
+                pe = cur.execute('SELECT 1 FROM profile_episodes WHERE profile_id = ? AND episode_id = ?', (pid, ep_id)).fetchone()
                 if pe:
                     cur.execute('UPDATE profile_episodes SET reaction = ?, personal_note = ? WHERE profile_id = ? AND episode_id = ?',
                                 (reaction, note, pid, ep_id))
@@ -567,7 +554,7 @@ class PlotlineHandler(http.server.SimpleHTTPRequestHandler):
                 reaction = data.get("reaction", "")
                 note = data.get("note", "")
                 
-                pm = cur.execute('SELECT id FROM profile_movies WHERE profile_id = ? AND movie_id = ?', (pid, m_id)).fetchone()
+                pm = cur.execute('SELECT 1 FROM profile_movies WHERE profile_id = ? AND movie_id = ?', (pid, m_id)).fetchone()
                 if pm:
                     cur.execute('UPDATE profile_movies SET reaction = ?, personal_note = ? WHERE profile_id = ? AND movie_id = ?',
                                 (reaction, note, pid, m_id))
@@ -792,7 +779,7 @@ class PlotlineHandler(http.server.SimpleHTTPRequestHandler):
             # 17. User Profile Update
             elif path == "/api/user/profile":
                 pid = get_active_pid(con)
-                name = data.get("name", "").strip() or "Dororo"
+                name = data.get("name", "").strip() or "My Profile"
                 avatar = data.get("avatar", "").strip() or "👑"
                 cur.execute('UPDATE profiles SET name = ?, avatar = ? WHERE id = ?', (name, avatar, pid))
                 con.commit()
@@ -948,15 +935,29 @@ class PlotlineHandler(http.server.SimpleHTTPRequestHandler):
 
             else:
                 self.send_json({"error": "Unknown endpoint"}, 404)
+        except (ValueError, TypeError, sqlite3.IntegrityError) as exc:
+            con.rollback()
+            self.send_json({"error": str(exc)}, 400)
         finally:
             con.close()
 
-def main():
-    os.makedirs(WEB_DIR, exist_ok=True)
-    os.makedirs(MEDIA_DIR, exist_ok=True)
-    with socketserver.TCPServer(("", PORT), PlotlineHandler) as httpd:
-        print(f"Plotline Server running at http://localhost:{PORT}")
-        httpd.serve_forever()
+def main(port=None, open_browser=False):
+    port = PORT if port is None else port
+    host = os.environ.get("PLOTLINE_HOST", "127.0.0.1")
+    database.init_db().close()
+    MEDIA_DIR.mkdir(parents=True, exist_ok=True)
+    class AppServer(http.server.ThreadingHTTPServer):
+        allow_reuse_address = True
+    with AppServer((host, port), PlotlineHandler) as httpd:
+        actual_port = httpd.server_address[1]
+        print(f"Plotline ready at http://{host}:{actual_port} (database: {database.get_db_path()})", flush=True)
+        if open_browser:
+            import webbrowser
+            webbrowser.open(f"http://localhost:{actual_port}")
+        try:
+            httpd.serve_forever()
+        except KeyboardInterrupt:
+            pass
 
 if __name__ == "__main__":
     main()

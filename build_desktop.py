@@ -22,6 +22,7 @@ def build():
         sys.executable, "-m", "PyInstaller",
         "--name=Plotline",
         "--onefile",
+        "--noconfirm",
         f"--add-data={web_dir}{separator}web",
         "--icon=web/icon.png",
         "plotline.py"
@@ -29,11 +30,11 @@ def build():
 
     print(f"Running: {' '.join(cmd)}")
     try:
-        subprocess.check_call(cmd)
+        subprocess.check_call(cmd, cwd=base_dir)
         print("\n[SUCCESS] Standalone executable generated in dist/Plotline")
     except Exception as e:
         print(f"\n[INFO] PyInstaller not installed or build failed: {e}")
-        print("To build manually, run: pip install pyinstaller && python build_desktop.py")
+        raise SystemExit(1) from e
 
 if __name__ == "__main__":
     build()

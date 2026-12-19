@@ -1,21 +1,21 @@
 [build-system]
-requires = ["setuptools>=61.0"]
+requires = ["setuptools>=77.0.3"]
 build-backend = "setuptools.build_meta"
 
 [project]
 name = "plotline"
-version = "1.1.0"
+version = "1.1.1rc1"
 authors = [
   { name = "heat-core" },
 ]
 description = "The self-hosted, offline-first TV, Anime & Movie tracker with exact binge-time calculation."
 readme = "README.md"
 requires-python = ">=3.10"
-license = { text = "MIT" }
+license = "MIT"
+license-files = ["LICENSE"]
 keywords = ["tvtime", "tvtime-alternative", "media-tracker", "self-hosted", "offline-first", "binge-time", "anime-tracker", "movie-tracker"]
 classifiers = [
     "Programming Language :: Python :: 3",
-    "License :: OSI Approved :: MIT License",
     "Operating System :: OS Independent",
     "Topic :: Multimedia :: Video",
     "Environment :: Web Environment",
@@ -26,4 +26,12 @@ classifiers = [
 "Bug Tracker" = "https://github.com/heat-core/plotline/issues"
 
 [project.scripts]
-plotline = "server:main"
+plotline = "plotline:main"
+
+[tool.setuptools]
+py-modules = ["plotline", "server", "database", "metadata", "importers", "gamification", "history_io"]
+packages = ["plotline_assets"]
+[tool.setuptools.package-dir]
+plotline_assets = "web"
+[tool.setuptools.package-data]
+plotline_assets = ["*.html", "*.js", "*.json", "*.png", "*.svg"]

@@ -1,4 +1,12 @@
 @echo off
-title Plotline — Self-Hosted, Offline Media Tracker
-python plotline.py
-pause
+setlocal
+cd /d "%~dp0"
+where py >nul 2>nul
+if errorlevel 1 goto usepython
+py -3 plotline.py %*
+goto done
+:usepython
+python plotline.py %*
+:done
+if errorlevel 1 pause
+endlocal
