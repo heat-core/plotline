@@ -6,13 +6,8 @@ import hashlib
 import re
 from datetime import datetime
 
-BASE_DIR = os.path.dirname(os.path.abspath(__file__))
-MEDIA_DIR = os.path.join(BASE_DIR, "data", "media")
-POSTERS_DIR = os.path.join(MEDIA_DIR, "posters")
-BACKDROPS_DIR = os.path.join(MEDIA_DIR, "backdrops")
-
-os.makedirs(POSTERS_DIR, exist_ok=True)
-os.makedirs(BACKDROPS_DIR, exist_ok=True)
+from database import get_data_dir
+MEDIA_DIR = str(get_data_dir() / "media")
 
 USER_AGENT = "Plotline/1.0 (Self-Hosted Media Tracker)"
 

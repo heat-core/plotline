@@ -1,8 +1,8 @@
 // Plotline Service Worker
-const CACHE_NAME = 'plotline-cache-v1';
+const CACHE_NAME = 'plotline-shell-1.1.1rc1';
 const ASSETS_TO_CACHE = [
   '/',
-  '/manifest.json'
+  '/manifest.json', '/icon.png', '/poster-placeholder.svg'
 ];
 
 self.addEventListener('install', (event) => {
@@ -17,13 +17,14 @@ self.addEventListener('activate', (event) => {
   event.waitUntil(
     caches.keys().then((keys) => {
       return Promise.all(
-        keys.filter((key) => key !== CACHE_NAME).map((key) => caches.delete(key))
+        keys.filter((key) => key.startsWith('plotline-') && key !== CACHE_NAME).map((key) => caches.delete(key))
       );
     }).then(() => self.clients.claim())
   );
 });
 
 self.addEventListener('fetch', (event) => {
+  if (event.request.method !== 'GET' || new URL(event.request.url).origin !== self.location.origin) return;
   // Pass API requests directly to network
   if (event.request.url.includes('/api/')) {
     event.respondWith(fetch(event.request));

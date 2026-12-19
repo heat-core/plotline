@@ -1,84 +1,54 @@
 #!/usr/bin/env python3
-"""
-Plotline — Offline-first TV & Movie Tracker
-Main entry point and CLI runner.
-"""
-
-import sys
-import os
+"""Local Plotline CLI. No network dependency for startup, snapshots, or JSON imports."""
 import argparse
-import webbrowser
+import json
+import os
+import sqlite3
+from pathlib import Path
+from contextlib import closing
+import database
+
 
 def main():
-    parser = argparse.ArgumentParser(
-        description="Plotline: Self-hosted, offline-first TV and movie tracker with exact binge stats."
-    )
-    subparsers = parser.add_subparsers(dest="command", help="Available subcommands")
+    p = argparse.ArgumentParser(description="Plotline: a local-first watch history tracker")
+    p.add_argument("--version", action="version", version=database.VERSION)
+    subs = p.add_subparsers(dest="command")
+    start = subs.add_parser("start", help="Run the local web interface")
+    start.add_argument("--port", type=int)
+    start.add_argument("--no-browser", action="store_true")
+    backup = subs.add_parser("backup", help="Export portable JSON watch history (no credentials or media)")
+    backup.add_argument("--out", default="plotline_backup.json")
+    snap = subs.add_parser("snapshot", help="Copy a complete SQLite database to a NEW file")
+    snap.add_argument("--source", help="Existing database (defaults to current Plotline database)")
+    snap.add_argument("--out", required=True, help="Unused destination SQLite path")
+    rescue = subs.add_parser("rescue", help="Import supported TV Time / Plotline JSON, not binary phone archives")
+    rescue.add_argument("archive")
+    args = p.parse_args()
+    try:
+        if args.command == "snapshot":
+            result = database.snapshot_db(args.source or database.get_db_path(), args.out)
+            print(f"SQLite snapshot saved: {result}")
+        elif args.command == "backup":
+            import history_io
+            db = Path(database.get_db_path()).resolve(strict=True)
+            with closing(sqlite3.connect(db.as_uri() + "?mode=ro", uri=True)) as con:
+                con.row_factory = sqlite3.Row
+                payload = history_io.export(con)
+            with open(args.out, "x", encoding="utf-8") as out:
+                json.dump(payload, out, ensure_ascii=False, indent=2)
+            print(f"JSON watch history saved: {args.out}")
+        elif args.command == "rescue":
+            import importers
+            with open(args.archive, encoding="utf-8-sig") as fp:
+                payload = json.load(fp)
+            with closing(database.init_db()) as con:
+                print(importers.import_tvtime_json(payload, con))
+        else:
+            import server
+            server.main(port=getattr(args, "port", None), open_browser=not getattr(args, "no_browser", False))
+    except (OSError, RuntimeError, ValueError, sqlite3.Error) as exc:
+        p.exit(1, f"Plotline: {exc}\n")
 
-    # 'start' command (default)
-    start_parser = subparsers.add_parser("start", help="Start the local Plotline web server")
-    start_parser.add_argument("--port", type=int, default=8765, help="Port to run server on (default: 8765)")
-    start_parser.add_argument("--no-browser", action="store_true", help="Do not automatically open the browser")
-
-    # 'rescue' command
-    rescue_parser = subparsers.add_parser("rescue", help="Rescue data from a TV Time .imazingapp container")
-    rescue_parser.add_argument("archive", type=str, help="Path to .imazingapp archive")
-
-    # 'backup' command
-    backup_parser = subparsers.add_parser("backup", help="Export full database to JSON")
-    backup_parser.add_argument("--out", type=str, default="plotline_backup.json", help="Output file path")
-
-    args = parser.parse_args()
-
-    if args.command == "rescue":
-        import importers
-        import database
-        db_path = database.get_db_path()
-        con = database.init_db(db_path)
-        with open(args.archive, "r", encoding="utf-8") as fp:
-            data = fp.read()
-        res = importers.import_tvtime_json(data, con)
-        con.close()
-        print(f"[Success] History restored into Plotline database: {res}")
-
-    elif args.command == "backup":
-        import sqlite3, json
-        import database
-        db_path = database.get_db_path()
-        con = sqlite3.connect(db_path)
-        con.row_factory = sqlite3.Row
-        cur = con.cursor()
-        shows = [dict(s) for s in cur.execute('SELECT * FROM shows').fetchall()]
-        eps = [dict(e) for e in cur.execute('SELECT * FROM episodes').fetchall()]
-        movies = [dict(m) for m in cur.execute('SELECT * FROM movies').fetchall()]
-        con.close()
-        export_data = {"app": "Plotline", "shows": shows, "episodes": eps, "movies": movies}
-        with open(args.out, "w", encoding="utf-8") as f:
-            json.dump(export_data, f, ensure_ascii=False, indent=2)
-        print(f"[Success] Database exported to {args.out}")
-
-    else:
-        # Default: start server
-        port = getattr(args, "port", 8765)
-        no_browser = getattr(args, "no-browser", False)
-        
-        import server
-        server.PORT = port
-        
-        print(f"===================================================")
-        print(f"  Plotline Server starting at http://localhost:{port}")
-        print(f"  Press Ctrl+C to stop the server.")
-        print(f"===================================================")
-        
-        if not no_browser:
-            webbrowser.open(f"http://localhost:{port}")
-            
-        import socketserver
-        with socketserver.TCPServer(("", port), server.PlotlineHandler) as httpd:
-            try:
-                httpd.serve_forever()
-            except KeyboardInterrupt:
-                print("\n[Plotline] Server stopped cleanly.")
 
 if __name__ == "__main__":
     main()
