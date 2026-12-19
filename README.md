@@ -22,7 +22,7 @@ Open <http://localhost:8765>. On Windows, from the extracted source folder, doub
 
 ## What works without internet?
 
-- Add and track local catalog entries, rewatch, switch profiles, view statistics, export history. The Python server must remain running. The PWA shell is not a standalone offline database.
+- Add and track local catalog entries, rewatch, switch profiles, view statistics, export history. The Python server must remain running. The optional PWA shell is experimental; native phone installability is not claimed for this candidate. It is not a standalone offline database.
 - Metadata discovery, online time lookup, and remote poster retrieval can contact external providers. Local tracking needs none of them. Nothing needs a Plotline account.
 - Profiles separate watch progress and notes in one **shared catalog**. The active profile is global to this server, not a browser login or an authorization boundary. Use on the same trusted machine; do not expose this unauthenticated application to the internet. A remote phone, NAS or media-server integration needs a separately protected trusted setup.
 - English and Persian layouts are available. Some secondary labels remain English. Dates and online episode availability depend on provider metadata.

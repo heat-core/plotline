@@ -1,6 +1,6 @@
 # Candidate acceptance record
 
-**Target:** 1.1.1rc1, based on source commit `cbe8cd57f8ef343b4a96bd7b9cb8c6896b2434c0` (main and peeled v1.1.0 tag). This is local candidate evidence, not GitHub CI, a published release, or proof on other operating systems. No real watch history, keys, login, registry publication, or public deployment used.
+**Target:** 1.1.1rc1, based on source commit `cbe8cd57f8ef343b4a96bd7b9cb8c6896b2434c0` (main and peeled v1.1.0 tag). This table records the initial local evidence, not an assertion that the current PR passed hosted CI. Check the latest draft PR head and Actions run for native platform results. No real watch history, keys, login, registry publication, or public deployment used.
 
 | Check | Result |
 | --- | --- |
@@ -13,6 +13,12 @@
 | Optional provider metadata, network time, local scanner, third-party webhooks and poster downloads | Present; **not integration-certified here**. JSON-only receiver; do not promise every provider event/content type works. No remote credentials, accounts, personal media or live webhook traffic used. |
 | Publication | Not performed. No push, PR, release, tag, CI spend, container registry or deployment. |
 
+## Hosted platform checks
+
+The [test-only PR workflow](.github/workflows/candidate-acceptance.yml) checks out the exact PR head. It runs the official Compose engine and a native Windows source ZIP/standalone executable smoke in disposable directories. It does not push images, deploy, publish a release, or upload artifacts/caches. Analyze the run logs before checking off platform support. This still does not test installation as a PWA on a physical phone.
+
+The **separate** delivery workflow currently publishes the `latest` container image when pushing to the default branch, so treat a merge to `main` as a publication decision. The review workflow does not alter that behavior.
+
 ## Reproduce
 
 ```sh
@@ -21,6 +27,8 @@ python -m unittest discover -s tests -v
 python tools/check_browser.py --browser /absolute/path/to/chromium --screens ./candidate-screens
 # Run only on a Docker-capable machine; build uses Docker image dependencies:
 python tools/check_docker.py
+# Windows only; requires PyInstaller as pinned by the CI workflow:
+python tools/check_windows.py
 ```
 
 ## Synthetic demo from the browser run

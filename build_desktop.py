@@ -1,40 +1,35 @@
-"""
-Plotline Desktop Build Utility
-Bundles the Plotline backend and web interface into a single standalone executable.
-Requires: pip install pyinstaller
-"""
+"""Bundle the Plotline CLI and its local web app using PyInstaller."""
 
-import os
-import subprocess
+from pathlib import Path
+from struct import pack
+from subprocess import run
+from tempfile import TemporaryDirectory
 import sys
 
+
 def build():
-    print("==========================================")
-    print("   Plotline Desktop Executable Builder   ")
-    print("==========================================")
+    source = Path(__file__).resolve().parent
+    web = source / "web"
+    exe_name = "Plotline.exe" if sys.platform == "win32" else "Plotline"
+    with TemporaryDirectory(prefix="plotline-build-") as workspace:
+        args = [
+            sys.executable, "-m", "PyInstaller",
+            "--name", "Plotline",
+            "--onefile", "--noconfirm",
+            "--add-data", f"{web}:web",
+        ]
+        if sys.platform == "win32":
+            # A Windows ICO containing our existing 192px PNG; no Pillow conversion required.
+            png = (web / "icon.png").read_bytes()
+            ico = Path(workspace) / "plotline.ico"
+            ico.write_bytes(pack("<HHHBBBBHHII", 0, 1, 1, 192, 192, 0, 0, 1, 24, len(png), 22) + png)
+            args += ["--icon", str(ico)]
+        run([*args, str(source / "plotline.py")], cwd=source, check=True)
+    result = source / "dist" / exe_name
+    if not result.is_file():
+        raise FileNotFoundError(f"Expected PyInstaller output: {result}")
+    print(f"Standalone executable built: {result}")
 
-    base_dir = os.path.dirname(os.path.abspath(__file__))
-    web_dir = os.path.join(base_dir, "web")
-
-    # Command to package with PyInstaller
-    separator = ";" if sys.platform == "win32" else ":"
-    cmd = [
-        sys.executable, "-m", "PyInstaller",
-        "--name=Plotline",
-        "--onefile",
-        "--noconfirm",
-        f"--add-data={web_dir}{separator}web",
-        "--icon=web/icon.png",
-        "plotline.py"
-    ]
-
-    print(f"Running: {' '.join(cmd)}")
-    try:
-        subprocess.check_call(cmd, cwd=base_dir)
-        print("\n[SUCCESS] Standalone executable generated in dist/Plotline")
-    except Exception as e:
-        print(f"\n[INFO] PyInstaller not installed or build failed: {e}")
-        raise SystemExit(1) from e
 
 if __name__ == "__main__":
     build()
