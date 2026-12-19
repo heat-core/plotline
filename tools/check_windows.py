@@ -70,7 +70,7 @@ def check_relaunch(command, folder, scratch, env, name):
         assert stats["total_minutes"] == 190
         with urlopen(url + "/", timeout=5) as response:
             assert response.status == 200 and b"Plotline" in response.read()
-    print(f"PASS: {name}: clean launch, synthetic watch 95→190, fresh process retained SQLite and served UI.")
+    print(f"PASS: {name}: clean launch, synthetic watch 95 to 190, fresh process retained SQLite and served UI.")
 
 
 def main():

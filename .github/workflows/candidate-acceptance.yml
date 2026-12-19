@@ -47,6 +47,7 @@ jobs:
       - name: Test exact source, ZIP launcher and standalone EXE
         env:
           CANDIDATE: ${{ github.event.pull_request.head.sha }}
+          PYTHONUTF8: "1"
         shell: pwsh
         run: |
           if ((git rev-parse HEAD) -ne $env:CANDIDATE) { throw 'Not testing the requested head SHA' }
